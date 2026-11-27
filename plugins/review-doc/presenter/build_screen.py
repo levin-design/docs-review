@@ -21,12 +21,10 @@ import hashlib
 import io
 import json
 import os
-import pathlib
 import re
 import sys
 import time
 from urllib.parse import urlsplit
-from urllib.request import url2pathname
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -41,9 +39,8 @@ import shell  # noqa: E402
 import paths  # noqa: E402
 import pages  # noqa: E402
 import settings  # noqa: E402
-import launch  # noqa: E402
-import opening  # noqa: E402
-import extension  # noqa: E402
+# launch, opening and extension are imported where they are used: a render that
+# neither starts a server nor opens a page should not pay for urllib and webbrowser.
 
 
 def _read(path):
@@ -109,6 +106,7 @@ def file_url_path(target):
         raise Unsupported(LOCAL_ONLY)
     if host not in ("", "localhost") or not u.path:
         raise Unsupported(LOCAL_ONLY)
+    from urllib.request import url2pathname
     return url2pathname(u.path)
 
 
@@ -244,6 +242,7 @@ def build(kind, md_path, slug=None, out_dir=None):
 
 def _write(built, source, out_dir):
     """Render the shell page and write it to pages/ (or --out); the result for the caller."""
+    import pathlib
     html = shell.render(**built)
     folder = os.path.realpath(out_dir or paths.pages_dir())
     target = os.path.join(folder, built["meta"]["slug"] + ".html")
@@ -345,8 +344,11 @@ def main(argv=None):
         if html_kind:
             check_html(args.path, args.slug)
             # An HTML page cannot fall back to file://: it needs the frame origin.
-            port, why = ((None, "--no-server was given") if args.no_server
-                         else launch.ensure_server(need_frame=True))
+            if args.no_server:
+                port, why = None, "--no-server was given"
+            else:
+                import launch
+                port, why = launch.ensure_server(need_frame=True)
             if not port:
                 print(json.dumps({"ok": False, "reason": "needs-server",
                                   "message": "HTML review needs the local review server: %s" % why}))
@@ -370,6 +372,7 @@ def main(argv=None):
         result["url"] = "http://127.0.0.1:%d/review/%s.html" % (port, result["slug"])
         result["server"] = True
     elif args.out is None and not args.no_server:
+        import launch
         port, why = launch.ensure_server()
         if port:
             result["url"] = "http://127.0.0.1:%d/review/%s.html" % (port, result["slug"])
@@ -379,9 +382,11 @@ def main(argv=None):
     result["opened"] = False
     if (result["new"] and not args.no_open and not os.environ.get("REVIEW_DOC_NO_OPEN")
             and settings.load()["auto_open"]):
+        import opening
         result["opened"] = opening.open_page(result["url"])
     try:
         # Only with a new page: an edit of a page already handed over must not ask again.
+        import extension
         result["offerExtension"] = bool(result["new"]) and extension.should_offer()
     except Exception:  # noqa: BLE001  (an offer is a nicety; it never fails a render)
         result["offerExtension"] = False

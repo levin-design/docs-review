@@ -5,11 +5,12 @@ import os
 import threading
 import time
 
-from harness import test, new_home, use_home
+from harness import test, new_home, use_home, patch
 from serverkit import serving, request
 
 import build_screen
 import layout_doc
+import pages
 import settings
 import shell
 
@@ -50,6 +51,21 @@ def test_serves_a_page():
         status, ctype, data = request(srv, "GET", "/review/%s.html" % res["slug"])
         assert status == 200 and ctype.startswith("text/html")
         assert "First text." in data.decode("utf-8")
+
+
+@test
+def test_a_page_meta_is_read_once_per_page_mtime():
+    """Serving a page used to read and parse the whole file to learn its source
+    time, on every request. It is cached by the page's mtime now."""
+    h = use_home(new_home())
+    _, res = rendered(h)
+    real = pages.read_meta
+    seen = []
+    with serving(h) as srv:
+        with patch(pages, "read_meta", lambda p: seen.append(p) or real(p)):
+            for _ in range(3):
+                assert request(srv, "GET", "/review/%s.html" % res["slug"])[0] == 200
+    assert seen == [os.path.join(h, "pages", res["slug"] + ".html")], seen
 
 
 @test

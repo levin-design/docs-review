@@ -6,6 +6,16 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- Rendering reuses one Markdown parser instead of building one per block: a large
+  document renders up to about twice as fast.
+- A render that starts no server and opens no page no longer imports the server and
+  browser modules, cutting about 25 ms from a build.
+- The review server caches a page's metadata by the page's mtime, so serving a page
+  no longer reads and parses the whole file on every request.
+- Typing on a review page settles the snapshot and the prompt after a short pause
+  instead of rebuilding both on every keystroke, so long documents stay responsive.
+
 ## [1.2.4] - 2026-10-29
 
 ### Changed

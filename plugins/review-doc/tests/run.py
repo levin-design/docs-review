@@ -988,6 +988,47 @@ def test_an_undo_puts_the_whole_plan_note_back():
 
 
 @test
+def test_typing_defers_the_snapshot_and_the_prompt():
+    """Both are whole-document work; doing them on every key makes a long
+    document stutter. The typing handlers settle instead, and blur flushes."""
+    src = shell._asset("shell.js")
+    for name in ("onEditInput", "onNewCellInput"):
+        body = fn_body_run(src, name)
+        assert "saveSoon(" in body and "updatePrompt();" not in body, name
+    assert 'saveSoon("general");' in src
+    i = src.index('el.addEventListener("blur"')
+    handler = src[i:i + 260]
+    assert handler.index("flushSave();") < handler.index("applyDataToDoc();")
+
+
+@test
+def test_save_soon_coalesces_a_burst_and_flush_saves_it_at_once():
+    prelude = """
+    var TYPING_SETTLE_MS = 150, settleTimer = null, settleKey = null;
+    var saved = [], prompts = 0, timer = null;
+    function setTimeout(fn, ms) { timer = fn; return 1; }
+    function clearTimeout() { timer = null; }
+    function save(k) { saved.push(k); }
+    function updatePrompt() { prompts++; }
+    """
+    expr = """
+    (function () {
+      saveSoon("edit:x"); saveSoon("edit:x"); saveSoon("edit:x");
+      var before = [saved.length, prompts, timer !== null];
+      timer();
+      var after = [saved.slice(), prompts, settleTimer];
+      saveSoon("general"); flushSave();
+      var flushed = [saved.slice(), timer, settleTimer];
+      return {before: before, after: after, flushed: flushed};
+    })()
+    """
+    got = run_js(["saveSoon", "flushSave"], expr, prelude=prelude)
+    assert got["before"] == [0, 0, True], got
+    assert got["after"] == [["edit:x"], 1, None], got
+    assert got["flushed"] == [["edit:x", "general"], None, None], got
+
+
+@test
 def test_the_verdicts_are_outlines_that_fill_when_used():
     """A ring drawn outside the pill read as a focus artefact.
 
@@ -1535,6 +1576,17 @@ def test_layout_tables_does_not_import_layout_plan():
     assert "import layout_plan" not in src, "no circular import"
     for name in ("_hash", "_esc", "_md", "_mask_pre", "_unmask_pre"):
         assert getattr(layout_plan, name) is getattr(layout_common, name), name
+
+
+@test
+def test_markdown_parser_is_reused_without_keeping_state():
+    """One parser per process instead of one per block. Reuse is only safe if
+    reset() clears references between conversions, so a later block cannot link
+    a reference that belonged to an earlier one."""
+    first = layout_plan._md("[ref]: https://example.com/a\n\nSee [ref].")
+    second = layout_plan._md("See [ref].")
+    assert '<a href="https://example.com/a">ref</a>' in first, first
+    assert "<a " not in second, second
 
 
 @test

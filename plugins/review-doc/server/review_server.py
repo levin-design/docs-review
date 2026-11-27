@@ -323,6 +323,16 @@ class ReviewServer(object):
                 self.log("pruned %d page(s)" % gone)
         except Exception as exc:  # noqa: BLE001  pruning must never stop the server
             self.log("prune failed: %s" % exc)
+        try:
+            # Records of pages that are gone go with them; slugs come back, and a
+            # new page must not inherit an old cache entry.
+            with self._guard:
+                for slug in list(self._meta_cache):
+                    if not os.path.isfile(self.page_path(slug) or ""):
+                        del self._meta_cache[slug]
+                        self._served.pop(slug, None)
+        except Exception as exc:  # noqa: BLE001
+            self.log("cache prune failed: %s" % exc)
 
     def _housekeeping(self):
         last_prune = time.time()
@@ -371,6 +381,28 @@ class ReviewServer(object):
             with self._guard:
                 self._meta_cache[slug] = (mtime, meta)
         return mtime, meta
+
+    def page_meta(self, slug, path=None):
+        """The meta of the page called slug, cached by the page's mtime.
+
+        Serving a page asks for the meta only to decide whether its source moved
+        on; reading and parsing the whole page for that was a fixed cost of every
+        request, and a large page is over a megabyte."""
+        path = path or self.page_path(slug)
+        if not path:
+            return None
+        try:
+            mtime = os.path.getmtime(path)
+        except OSError:
+            return None
+        with self._guard:
+            hit = self._meta_cache.get(slug)
+            meta = hit[1] if hit and hit[0] == mtime else None
+        if meta is None:
+            meta = pages.read_meta(path)
+            with self._guard:
+                self._meta_cache[slug] = (mtime, meta)
+        return meta
 
     def frame_target(self, slug):
         """{root, entry} of the HTML review called slug, in file mode, or None."""
@@ -427,7 +459,7 @@ class ReviewServer(object):
     def freshen(self, slug, path):
         """Rebuild the page first if its source is newer than the page says.
         Any failure serves the page as it is: a stale page beats no page."""
-        meta = pages.read_meta(path)
+        meta = self.page_meta(slug, path)
         if (meta or {}).get("kind") == "html":
             return self.freshen_html(slug, path, meta)
         src = source_of(meta)
@@ -447,7 +479,7 @@ class ReviewServer(object):
             lock = self._rebuilding.setdefault(slug, threading.Lock())
         with lock:
             # Another request may have rebuilt it while this one waited.
-            again = (pages.read_meta(path) or {}).get("sourceMtime")
+            again = (self.page_meta(slug, path) or {}).get("sourceMtime")
             if isinstance(again, int) and now <= again:
                 return True
             return self.rebuild(kind, src, slug)
@@ -477,7 +509,7 @@ class ReviewServer(object):
         with self._guard:
             lock = self._rebuilding.setdefault(slug, threading.Lock())
         with lock:
-            again = (pages.read_meta(path) or {}).get("sourceMtime")
+            again = (self.page_meta(slug, path) or {}).get("sourceMtime")
             if isinstance(again, int) and again > built:
                 return True  # another request rebuilt it while this one waited
             # In process: the html CLI kind needs a running server, and this is one.
@@ -607,7 +639,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     return self._json(404, {"ok": False})
                 return self._json(200, {"mtime": mtime, "page": int(page_mtime * 1000)})
         path = self.app.page_path(slug)
-        meta = pages.read_meta(path) if path and os.path.isfile(path) else None
+        meta = self.app.page_meta(slug, path) if path and os.path.isfile(path) else None
         # "page" lets a waiting page tell a re-render from Claude's first edit.
         try:
             built = int(os.path.getmtime(path) * 1000) if meta is not None else None

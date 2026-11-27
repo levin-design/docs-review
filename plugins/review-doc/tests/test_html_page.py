@@ -14,6 +14,7 @@ from harness import test, new_home, use_home, patch, HERE, fixture
 import build_screen
 import layout_doc
 import layout_html
+import launch
 import pages
 import settings
 import shell
@@ -214,7 +215,7 @@ def test_html_cli_needs_the_server():
 def test_html_cli_hands_over_the_server_link():
     h = use_home(new_home())
     p = _copy_single(h)
-    with patch(build_screen.launch, "ensure_server", lambda *a, **k: (4321, None)):
+    with patch(launch, "ensure_server", lambda *a, **k: (4321, None)):
         code, res = _main_json(["html", p])
     assert code == 0, res
     assert res["url"] == "http://127.0.0.1:4321/review/%s.html" % res["slug"] and res["server"] is True
@@ -276,7 +277,7 @@ def test_a_page_below_home_is_fine():
     h = use_home(new_home())
     p = _copy_single(h)  # <h>/site/index.html, one level below the patched home
     with patch(build_screen, "_home", lambda: h), \
-            patch(build_screen.launch, "ensure_server", lambda *a, **k: (4321, None)):
+            patch(launch, "ensure_server", lambda *a, **k: (4321, None)):
         code, res = _main_json(["html", p])
     assert code == 0, res
 
@@ -316,7 +317,7 @@ def test_a_file_url_is_a_local_path():
     missing = pathlib.Path(os.path.join(h, "site", "gone.html")).resolve().as_uri()
     code, res = _main_json(["html", missing])
     assert code == 1 and res["error"].startswith("no such file: "), res
-    with patch(build_screen.launch, "ensure_server", lambda *a, **k: (4321, None)):
+    with patch(launch, "ensure_server", lambda *a, **k: (4321, None)):
         code, res = _main_json(["html", uri])
     assert code == 0, res
     meta = pages.read_meta(res["path"])

@@ -21,6 +21,7 @@
   var LSKEY = "plan-review-" + D.meta.slug + "-v1";
   var HIST_MAX = 100;
   var COALESCE_MS = 1200;
+  var TYPING_SETTLE_MS = 150;
   var QUOTE_CAP = 90;
 
   /* The footer buttons are supplied by the layout. A plan offers approve,
@@ -292,6 +293,31 @@
     hist.lastAt = Date.now();
     hist.redo.length = 0;
     syncHistButtons();
+  }
+
+  /* Typing updates state on every keystroke, but the whole-state snapshot and the
+     prompt are whole-document work. Doing both per key makes a long document
+     stutter; state itself is already current, so one pass once the burst settles
+     is enough. Blur and a hidden tab flush it at once. */
+  var settleTimer = null, settleKey = null;
+
+  function saveSoon(key) {
+    settleKey = key;
+    if (settleTimer !== null) clearTimeout(settleTimer);
+    settleTimer = setTimeout(function () {
+      var k = settleKey;
+      settleTimer = settleKey = null;
+      save(k);
+      updatePrompt();
+    }, TYPING_SETTLE_MS);
+  }
+
+  function flushSave() {
+    if (settleTimer === null) return;
+    var k = settleKey;
+    clearTimeout(settleTimer);
+    settleTimer = settleKey = null;
+    save(k);
   }
 
   function restore(snap) {
@@ -1375,6 +1401,7 @@
          every comment by its quoted text, and one whose text the edit destroyed
          moves to its section's tag instead of disappearing. */
       el.addEventListener("blur", function () {
+        flushSave();
         applyDataToDoc();
         updatePrompt();
       });
@@ -1391,8 +1418,7 @@
       state.data.edits[id] = { sec: el.getAttribute("data-sec") || "", alt: alt, neu: neu };
       el.classList.add("chg");
     }
-    save("edit:" + id);
-    updatePrompt();
+    saveSoon("edit:" + id);
   }
 
   /* Reverting goes through applyDataToDoc rather than writing innerHTML back.
@@ -1601,8 +1627,7 @@
     else st.cells[key[0] + "|" + key[1]] = text;
     var t = c.closest("table[data-table-id]");
     setFlag(t, "data-tchg", tableHasChange(t.getAttribute("data-table-id")));
-    save("cell:" + key.join("|"));
-    updatePrompt();
+    saveSoon("cell:" + key.join("|"));
   }
 
   /* ---- the toolbar: one element for the page, shown over the table that
@@ -3879,8 +3904,7 @@
       general.value = state.data.general || "";
       general.addEventListener("input", function () {
         state.data.general = general.value;
-        save("general");
-        updatePrompt();
+        saveSoon("general");
       });
     }
 
@@ -4068,7 +4092,12 @@
     checkSource();
     doc.addEventListener("visibilitychange", function () {
       if (doc.visibilityState === "visible") checkSource();
+      else {
+        flushSave();                       // the burst is over if the tab is gone
+        updatePrompt();
+      }
     });
+    window.addEventListener("pagehide", flushSave);
     /* The server rebuilds a page whose source is newer before serving it, and
        the marks re-anchor on the new text, so reloading is all it takes. */
     bind("stale-reload", function () { persist(); location.reload(); });

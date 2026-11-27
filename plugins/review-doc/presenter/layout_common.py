@@ -11,6 +11,7 @@ import hashlib
 import os
 import re
 import sys
+import threading
 
 # The vendored copy comes first, so a user's own (maybe different) Markdown never
 # changes how pages render, and a machine without one still works.
@@ -24,6 +25,20 @@ import markdown  # noqa: E402
 # and a vendored copy has none.
 MD_EXTENSIONS = ["markdown.extensions.tables", "markdown.extensions.sane_lists",
                  "markdown.extensions.fenced_code"]
+
+# One parser per process. Creating one per block (registerExtensions and
+# build_parser) was about half of a large document's render time. reset() returns
+# an instance to a clean state between conversions, which is python-markdown's
+# documented reuse pattern; the lock keeps the server's rebuild threads apart.
+_PARSER = None
+_PARSER_LOCK = threading.Lock()
+
+
+def _parser():
+    global _PARSER
+    if _PARSER is None:
+        _PARSER = markdown.Markdown(extensions=MD_EXTENSIONS)
+    return _PARSER
 
 
 def _hash(text, prefix):
@@ -54,7 +69,13 @@ def _mark_blank_heads(html):
 def _md(text):
     if not text or not text.strip():
         return ""
-    return _mark_blank_heads(markdown.markdown(text, extensions=MD_EXTENSIONS))
+    with _PARSER_LOCK:
+        parser = _parser()
+        try:
+            html = parser.convert(text)
+        finally:
+            parser.reset()
+    return _mark_blank_heads(html)
 
 
 def _mask_pre(html):
