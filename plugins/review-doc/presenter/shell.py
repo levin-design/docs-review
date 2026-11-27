@@ -58,12 +58,13 @@ PAGE = """<!DOCTYPE html>
 __CSS__
 </style>
 </head>
-<body class="mode-comment prompt-hidden">
+<body class="mode-comment prompt-hidden__TOCCLASS__">
 <header>
   <span class="eyebrow" data-kind="__PILL__">__KIND__</span>
   <span class="doc-title">__SHORT__</span>
   <div class="spacer"></div>
   <div class="controls-slot"><div class="controls">
+  __TOCBUTTON__
   <div class="counters" role="group" aria-label="Jump through your feedback">
     <button class="counter" data-kind="comments" type="button" disabled><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3.5h10a1.2 1.2 0 0 1 1.2 1.2v5.1a1.2 1.2 0 0 1-1.2 1.2H7.2L4.4 13.4V11H3a1.2 1.2 0 0 1-1.2-1.2V4.7A1.2 1.2 0 0 1 3 3.5z"/></svg><span class="num">0</span></button>
     <button class="counter" data-kind="edits" type="button" disabled><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M10.6 2.6l2.8 2.8-7.9 7.9H2.7v-2.8z"/><path d="M9.1 4.1l2.8 2.8"/></svg><span class="num">0</span></button>
@@ -91,11 +92,13 @@ __CSS__
 </div>
 <div id="orphans" class="orphans" hidden></div>
 <main>
+  __TOC__
   <div id="doc">
 __BODY__
 __CREDIT__
   </div>
 </main>
+__TOCSCRIM__
 <footer>
   <div class="prompt-row">
     <pre id="prompt" class="is-empty"></pre>
@@ -147,7 +150,7 @@ __JS__
 """
 
 
-_PLACEHOLDER = re.compile(r"__(MODES|CREDIT|CSS|DATA|JS|BODY|ACTIONS|GENERAL|PILL|KIND|SHORT|TITLE)__")
+_PLACEHOLDER = re.compile(r"__(MODES|CREDIT|CSS|DATA|JS|BODY|ACTIONS|GENERAL|PILL|KIND|SHORT|TITLE|TOC|TOCBUTTON|TOCSCRIM|TOCCLASS)__")
 
 
 def _asset(name):
@@ -284,6 +287,52 @@ def _actions_html(actions):
     return chr(10).join(out)
 
 
+def _toc_entries(sections, kind):
+    """The headings a Markdown page's contents lists, in document order.
+
+    Plans list their tasks, documents their h2/h3. The intro block is chrome (At
+    a glance), not a heading, so it is never an entry; a single entry is not a
+    contents, only a label."""
+    if kind not in ("doc", "plan"):
+        return []
+    entries = [s for s in (sections or [])
+               if isinstance(s, dict) and s.get("name") and s.get("kind") != "intro"]
+    return entries if len(entries) >= 2 else []
+
+
+def _toc_html(entries):
+    if not entries:
+        return ""
+    items = []
+    for s in entries:
+        items.append('<li><button class="toc-item%s" type="button" data-sec="%s">%s</button></li>'
+                     % (" sub" if s.get("kind") == "sub" else "",
+                        _esc(s.get("id", "")), _esc(s.get("name", ""))))
+    return (
+        '<nav id="toc" class="toc" aria-label="Contents">\n'
+        '    <div class="toc-head"><span class="toc-title">Contents</span>'
+        '<button class="toc-close" id="toc-close" type="button"'
+        ' aria-label="Close contents" data-tip="Close contents">&times;</button></div>\n'
+        '    <ol class="toc-list">%s</ol>\n'
+        '  </nav>' % "".join(items))
+
+
+def _toc_button_html(entries):
+    if not entries:
+        return ""
+    return ('<button class="iconbtn" id="toc-toggle" type="button" aria-controls="toc"\n'
+            '          aria-expanded="true" data-tip="Contents" aria-label="Contents">\n'
+            '    <svg class="ico" viewBox="0 0 16 16" aria-hidden="true">'
+            '<path d="M3 4h10M3 8h10M3 12h7"/></svg>\n'
+            '  </button>')
+
+
+def _toc_scrim_html(entries):
+    if not entries:
+        return ""
+    return '<div id="toc-scrim" class="toc-scrim" hidden></div>'
+
+
 # What the header's pill says, and which colour it wears. A document page names its
 # file type, a plan or a choice screen names what it is; meta.kind itself is unchanged.
 # Both screen kinds are one switch in the settings, so they are one pill too.
@@ -340,6 +389,7 @@ def render(title, body_html, sections, prompt_spec, meta,
     for name in scripts or ():
         js += "\n</script>\n<script>\n" + _asset(name)
     kind = meta.get("kind", "document")
+    toc = _toc_entries(sections, kind)
     values = {
         "MODES": _modes_html(modes or ("comment", "edit")),
         "CREDIT": _credit_html(meta.get("version")),
@@ -351,6 +401,10 @@ def render(title, body_html, sections, prompt_spec, meta,
         "GENERAL": _esc(general_placeholder or "A note on the whole plan, optional"),
         "PILL": _esc(PILL_KIND.get(kind, "")),
         "KIND": _esc(EYEBROW_LABEL.get(kind, kind)),
+        "TOC": _toc_html(toc),
+        "TOCBUTTON": _toc_button_html(toc),
+        "TOCSCRIM": _toc_scrim_html(toc),
+        "TOCCLASS": " has-toc" if toc else "",
         # Not cut to length: the header shortens it with an ellipsis while the
         # counters show, and widens to the whole name when they slide away.
         "SHORT": _esc(short_title(title, cap=400)),

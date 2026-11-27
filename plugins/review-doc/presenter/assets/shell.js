@@ -176,6 +176,7 @@
            toggle only lasts for the visit. The verdict buttons copy the answer
            whether it shows or not. */
         if (typeof got.ui.zoom === "number") state.ui.zoom = got.ui.zoom;
+        if (typeof got.ui.toc === "boolean") state.ui.toc = got.ui.toc;
         if (SCOPES.indexOf(got.ui.scope) >= 0) state.ui.scope = got.ui.scope;
       }
       pruneSteps();
@@ -2558,6 +2559,123 @@
     }, 1500);
   }
 
+  /* --------------------------------------------------------------- contents */
+
+  /* The entries are rendered with the page (shell.py), so the rail is sized on
+     the first paint and there is no second pass over D.sections to keep in step
+     with the layout. This only drives it: open/close, and which entry is where
+     the reader is. */
+  var tocItems = [], tocEls = [], tocActive = "", tocTick = false;
+  var tocToggle = null, tocScrim = null;
+
+  function tocWide() {
+    return !window.matchMedia || window.matchMedia("(min-width: 1121px)").matches;
+  }
+
+  function tocOpen() {
+    return tocWide() ? !doc.body.classList.contains("toc-hidden")
+                     : doc.body.classList.contains("toc-drawer");
+  }
+
+  function tocSetOpen(open, remember) {
+    var wide = tocWide();
+    if (open && !wide) closeBubble();
+    doc.body.classList.toggle("toc-hidden", wide && !open);
+    doc.body.classList.toggle("toc-drawer", !wide && open);
+    if (tocToggle) tocToggle.setAttribute("aria-expanded", open ? "true" : "false");
+    if (tocScrim) tocScrim.hidden = !(!wide && open);
+    if (open) tocSpy();
+    if (remember && wide) {
+      state.ui.toc = !!open;
+      persist();
+    }
+  }
+
+  function tocMarkActive(id) {
+    if (!id || id === tocActive) return;
+    tocActive = id;
+    for (var i = 0; i < tocItems.length; i++) {
+      if (tocItems[i].getAttribute("data-sec") === id) tocItems[i].setAttribute("aria-current", "location");
+      else tocItems[i].removeAttribute("aria-current");
+    }
+  }
+
+  /* The last section whose top has passed under the header. At the bottom of the
+     document a short final section may never reach that line, so it wins anyway:
+     the reader is looking at it. */
+  function tocSpy() {
+    if (!tocItems.length) return;
+    var edge = docEl.getBoundingClientRect().top + 90, at = 0;
+    for (var i = 0; i < tocEls.length; i++) {
+      if (!tocEls[i]) continue;
+      if (tocEls[i].getBoundingClientRect().top <= edge) at = i;
+      else break;
+    }
+    if (docEl.scrollTop + docEl.clientHeight >= docEl.scrollHeight - 4) at = tocItems.length - 1;
+    tocMarkActive(tocItems[at].getAttribute("data-sec"));
+  }
+
+  function tocGo(id) {
+    var el = secEl(id);
+    if (!tocWide()) {
+      tocSetOpen(false, false);
+      if (tocToggle) tocToggle.focus();
+    }
+    if (el) {
+      var r = el.getBoundingClientRect(), c = docEl.getBoundingClientRect();
+      var max = docEl.scrollHeight - docEl.clientHeight;
+      animateScroll(Math.max(0, Math.min(max, docEl.scrollTop + r.top - c.top - 12)),
+                    function () {});
+    }
+    tocMarkActive(id);
+  }
+
+  function startToc() {
+    var nav = doc.getElementById("toc");
+    tocToggle = doc.getElementById("toc-toggle");
+    tocScrim = doc.getElementById("toc-scrim");
+    if (!nav || !tocToggle) return;
+    var buttons = nav.querySelectorAll(".toc-item");
+    if (!buttons.length) return;
+    for (var i = 0; i < buttons.length; i++) {
+      tocItems.push(buttons[i]);
+      tocEls.push(secEl(buttons[i].getAttribute("data-sec")));
+      buttons[i].addEventListener("click", (function (id) {
+        return function () { tocGo(id); };
+      })(buttons[i].getAttribute("data-sec")));
+    }
+    tocSetOpen(tocWide() ? state.ui.toc !== false : false);
+
+    tocToggle.addEventListener("click", function () {
+      tocSetOpen(!tocOpen(), true);
+    });
+    var close = doc.getElementById("toc-close");
+    if (close) close.addEventListener("click", function () {
+      tocSetOpen(false, true);
+      if (tocToggle) tocToggle.focus();
+    });
+    if (tocScrim) tocScrim.addEventListener("click", function () { tocSetOpen(false, false); });
+    doc.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape" && !tocWide() && tocOpen()) {
+        tocSetOpen(false, false);
+        if (tocToggle) tocToggle.focus();
+      }
+    });
+    docEl.addEventListener("scroll", function () {
+      if (tocTick || !tocOpen()) return;
+      tocTick = true;
+      requestAnimationFrame(function () { tocTick = false; tocSpy(); });
+    }, { passive: true });
+    if (window.matchMedia) {
+      var mq = window.matchMedia("(min-width: 1121px)");
+      var changed = function () {
+        tocSetOpen(tocWide() ? state.ui.toc !== false : false);
+      };
+      if (mq.addEventListener) mq.addEventListener("change", changed);
+      else if (mq.addListener) mq.addListener(changed);
+    }
+  }
+
   function jumpTo(kind) {
     var list = backend.stops(kind);
     if (!list.length) return;
@@ -3822,6 +3940,7 @@
     syncVerdict();
     updatePrompt();
     syncHistButtons();
+    startToc();
 
     docEl.addEventListener("mouseup", function (ev) {
       if (state.mode !== "comment") return;

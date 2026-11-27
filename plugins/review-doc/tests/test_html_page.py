@@ -157,6 +157,10 @@ def test_doc_page_render_is_unchanged_by_the_single_pass():
     old = old.replace("__KIND__", shell._esc(shell.EYEBROW_LABEL.get(kind, kind)))
     old = old.replace("__SHORT__", shell._esc(shell.short_title(built["title"], cap=400)))
     old = old.replace("__TITLE__", shell._esc(built["title"]))
+    old = old.replace("__TOC__", "")
+    old = old.replace("__TOCBUTTON__", "")
+    old = old.replace("__TOCSCRIM__", "")
+    old = old.replace("__TOCCLASS__", "")
     assert new == old
 
 

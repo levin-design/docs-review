@@ -6,6 +6,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Markdown pages (documents and plans) show a contents rail on wide windows and a
+  drawer on narrow ones. The entry for the section you are reading is marked as you
+  scroll, and clicking an entry jumps to it.
+
 ### Changed
 - Rendering reuses one Markdown parser instead of building one per block: a large
   document renders up to about twice as fast.
