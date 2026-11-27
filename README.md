@@ -22,6 +22,8 @@ can:
 
   ![A rewrite shown as a change](docs/screenshots/edit.png)
 
+- jump through a long document or plan from a contents rail, which becomes a drawer
+  on a narrow screen;
 - approve or decline each section or step;
 - finish with Approve, Decline or Request changes. That copies your whole answer, and
   you paste it into Claude.

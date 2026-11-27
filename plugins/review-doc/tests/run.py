@@ -988,6 +988,106 @@ def test_an_undo_puts_the_whole_plan_note_back():
 
 
 @test
+def test_typing_defers_the_snapshot_and_the_prompt():
+    """Both are whole-document work; doing them on every key makes a long
+    document stutter. The typing handlers settle instead, and blur flushes."""
+    src = shell._asset("shell.js")
+    for name in ("onEditInput", "onNewCellInput"):
+        body = fn_body_run(src, name)
+        assert "saveSoon(" in body and "updatePrompt();" not in body, name
+    assert 'saveSoon("general");' in src
+    i = src.index('el.addEventListener("blur"')
+    handler = src[i:i + 260]
+    assert handler.index("flushSave();") < handler.index("applyDataToDoc();")
+
+
+@test
+def test_save_soon_coalesces_a_burst_and_flush_saves_it_at_once():
+    prelude = """
+    var TYPING_SETTLE_MS = 150, settleTimer = null, settleKey = null;
+    var saved = [], prompts = 0, timer = null;
+    function setTimeout(fn, ms) { timer = fn; return 1; }
+    function clearTimeout() { timer = null; }
+    function save(k) { saved.push(k); }
+    function updatePrompt() { prompts++; }
+    """
+    expr = """
+    (function () {
+      saveSoon("edit:x"); saveSoon("edit:x"); saveSoon("edit:x");
+      var before = [saved.length, prompts, timer !== null];
+      timer();
+      var after = [saved.slice(), prompts, settleTimer];
+      saveSoon("general"); flushSave();
+      var flushed = [saved.slice(), timer, settleTimer];
+      return {before: before, after: after, flushed: flushed};
+    })()
+    """
+    got = run_js(["saveSoon", "flushSave"], expr, prelude=prelude)
+    assert got["before"] == [0, 0, True], got
+    assert got["after"] == [["edit:x"], 1, None], got
+    assert got["flushed"] == [["edit:x", "general"], None, None], got
+
+
+@test
+def test_contents_wires_the_toggle_and_the_scroll_spy():
+    js = shell._asset("shell.js")
+    assert "startToc();" in fn_body_run(js, "start")
+    for bit in ('classList.toggle("toc-hidden"', 'classList.toggle("toc-drawer"',
+                'aria-current', 'matchMedia("(min-width: 1121px)")'):
+        assert bit in js, bit
+    assert "animateScroll(" in js_function("tocGo")
+    assert "docEl.scrollHeight" in js_function("tocSpy"), "the bottom marks the last entry"
+
+
+@test
+def test_contents_opens_a_rail_wide_and_a_drawer_narrow():
+    prelude = """
+    var wide = true;
+    var window = { matchMedia: function () { return { matches: wide }; } };
+    var classes = {};
+    var doc = { body: { classList: {
+      contains: function (c) { return !!classes[c]; },
+      toggle: function (c, on) { if (on) classes[c] = true; else delete classes[c]; }
+    } } };
+    var tocToggle = { attrs: {}, setAttribute: function (k, v) { this.attrs[k] = v; } };
+    var tocScrim = { hidden: true };
+    var spied = 0;
+    function tocSpy() { spied++; }
+    var state = { ui: {} };
+    var saved = 0;
+    function persist() { saved++; }
+    function closeBubble() {}
+    """
+    expr = """
+    (function () {
+      function snap() {
+        return { open: tocOpen(), hidden: !!classes["toc-hidden"],
+                 drawer: !!classes["toc-drawer"], expanded: tocToggle.attrs["aria-expanded"],
+                 scrimHidden: tocScrim.hidden, remembered: state.ui.toc, saved: saved, spied: spied };
+      }
+      var first = tocWide();
+      tocSetOpen(true, false); var wideOpen = snap();
+      tocSetOpen(false, true); var wideClosed = snap();
+      wide = false;
+      tocSetOpen(false, false); var narrowClosed = snap();
+      tocSetOpen(true, false); var narrowOpen = snap();
+      return {first: first, wideOpen: wideOpen, wideClosed: wideClosed,
+              narrowClosed: narrowClosed, narrowOpen: narrowOpen};
+    })()
+    """
+    got = run_js(["tocWide", "tocOpen", "tocSetOpen"], expr, prelude=prelude)
+    assert got["first"] is True and got["wideOpen"]["open"] is True, got
+    assert got["wideOpen"]["hidden"] is False and got["wideOpen"]["drawer"] is False, got
+    assert got["wideOpen"]["expanded"] == "true" and got["wideOpen"]["scrimHidden"] is True, got
+    assert got["wideClosed"]["hidden"] is True and got["wideClosed"]["open"] is False, got
+    assert got["wideClosed"]["remembered"] is False and got["wideClosed"]["saved"] == 1, got
+    assert got["narrowClosed"]["drawer"] is False and got["narrowClosed"]["saved"] == 1, got
+    assert got["narrowOpen"]["drawer"] is True and got["narrowOpen"]["hidden"] is False, got
+    assert got["narrowOpen"]["scrimHidden"] is False, "the scrim only exists in drawer mode"
+    assert got["narrowOpen"]["saved"] == 1, "the narrow drawer is not a remembered layout choice"
+
+
+@test
 def test_the_verdicts_are_outlines_that_fill_when_used():
     """A ring drawn outside the pill read as a focus artefact.
 
@@ -1535,6 +1635,17 @@ def test_layout_tables_does_not_import_layout_plan():
     assert "import layout_plan" not in src, "no circular import"
     for name in ("_hash", "_esc", "_md", "_mask_pre", "_unmask_pre"):
         assert getattr(layout_plan, name) is getattr(layout_common, name), name
+
+
+@test
+def test_markdown_parser_is_reused_without_keeping_state():
+    """One parser per process instead of one per block. Reuse is only safe if
+    reset() clears references between conversions, so a later block cannot link
+    a reference that belonged to an earlier one."""
+    first = layout_plan._md("[ref]: https://example.com/a\n\nSee [ref].")
+    second = layout_plan._md("See [ref].")
+    assert '<a href="https://example.com/a">ref</a>' in first, first
+    assert "<a " not in second, second
 
 
 @test

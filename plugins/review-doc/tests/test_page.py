@@ -15,6 +15,7 @@ from harness import test, HERE
 
 import shell
 import layout_doc
+import layout_plan
 
 PLUGIN = os.path.dirname(HERE)
 REPO = os.path.dirname(os.path.dirname(PLUGIN))
@@ -445,3 +446,76 @@ def test_settings_command_and_readme_name_html_pages():
     assert "| `html` | on, off | on | HTML pages |" in readme
     for text in (cmd, readme):
         assert "v1.1)" not in text
+
+
+# ------------------------------------------------------------------ contents
+
+
+def nav_of(html):
+    assert '<nav id="toc"' in html, "no contents nav in this page"
+    return html[html.index('<nav id="toc"'):html.index("</nav>") + 6]
+
+
+def fake_page(sections, kind="doc"):
+    return shell.render(title="T", body_html='<div class="sec"></div>', sections=sections,
+                        prompt_spec={"header": "h"}, meta={"slug": "s", "kind": kind})
+
+
+@test
+def test_a_markdown_document_gets_a_contents_rail():
+    built = layout_doc.build("# T\n\n## First\n\nx\n\n### Sub one\n\ny\n\n## Second\n\nz\n",
+                             source="/x/t.md")
+    html = shell.render(**built)
+    assert '<body class="mode-comment prompt-hidden has-toc">' in html
+    assert 'id="toc-toggle"' in html and 'id="toc-scrim"' in html
+    # Beside #doc, never inside it: nothing in the contents can be selected or
+    # rewritten as document text.
+    assert html.index('<nav id="toc"') < html.index('<div id="doc">')
+    nav = nav_of(html)
+    assert "data-edit-id" not in nav
+    assert nav.index(">First</button>") < nav.index(">Sub one</button>") < nav.index(">Second</button>")
+    assert 'class="toc-item sub"' in nav, "an h3 is indented under its h2"
+
+
+@test
+def test_a_plan_lists_its_tasks_one_level():
+    built = layout_plan.build(
+        "# P\n\n## Constraints\n\nc\n\n### Task 1: One\n\n- [ ] **Step 1: x**\n\n"
+        "### Task 2: Two\n\n- [ ] **Step 1: y**\n", source="/x/p.md")
+    nav = nav_of(shell.render(**built))
+    assert ">Constraints</button>" in nav and ">One</button>" in nav and ">Two</button>" in nav
+    assert nav.count("toc-item") == 3
+    assert "toc-item sub" not in nav, "plan tasks are one level"
+
+
+@test
+def test_one_entry_is_not_a_contents_and_non_markdown_kinds_have_none():
+    one = [{"id": "a", "num": "1", "name": "Only", "kind": "section", "steps": []}]
+    assert 'id="toc"' not in fake_page(one)
+    many = [{"id": "a", "num": "1", "name": "One", "kind": "section", "steps": []},
+            {"id": "b", "num": "2", "name": "Two", "kind": "section", "steps": []}]
+    for kind in ("options", "explain", "html", "document"):
+        html = fake_page(many, kind)
+        assert 'id="toc"' not in html, kind
+        assert "has-toc" not in html.split("<main>")[0].split("<style>")[0], kind
+
+
+@test
+def test_the_intro_block_is_never_an_entry():
+    sections = [{"id": "i", "num": "Intro", "name": "At a glance", "kind": "intro", "steps": []},
+                {"id": "a", "num": "1", "name": "One", "kind": "section", "steps": []},
+                {"id": "b", "num": "2", "name": "Two", "kind": "section", "steps": []}]
+    nav = nav_of(fake_page(sections))
+    assert "At a glance" not in nav
+    assert nav.count("toc-item") == 2
+
+
+@test
+def test_contents_escapes_a_heading_and_its_id():
+    sections = [{"id": 'a"b', "num": "1", "name": '<img src=x onerror="alert(1)">',
+                 "kind": "section", "steps": []},
+                {"id": "c", "num": "2", "name": "Two", "kind": "section", "steps": []}]
+    nav = nav_of(fake_page(sections))
+    assert "<img" not in nav
+    assert "&lt;img src=x onerror=&quot;alert(1)&quot;&gt;" in nav
+    assert 'data-sec="a&quot;b"' in nav, "an id cannot break out of its attribute"
