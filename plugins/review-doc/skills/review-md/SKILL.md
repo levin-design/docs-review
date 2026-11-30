@@ -12,11 +12,11 @@ skill does not repeat them.
 
 ## Running the renderer
 
-`<base>` is the "Base directory for this skill" line shown when this skill loaded. The
-renderer is `<base>/../../presenter/build_screen.py`. `<python>` means `python3` on
-macOS and Linux and `python` on Windows, where `python3` is often only the Microsoft
-Store alias. Pages go to `~/.review-doc/pages/` and are served by
-a small local server that the renderer starts on its own.
+`<base>` is the "Base directory for this skill" line shown when this skill loaded.
+Everything is one Go binary at `<base>/../../bin/reviewdoc` (build it with
+`cd "<base>/../../go" && go build -o ../bin/reviewdoc ./cmd/reviewdoc` if it is
+missing). Pages go to `~/.review-doc/pages/` and are served by a small local server
+that the binary starts on its own.
 
 ## Reviewing a document
 
@@ -24,7 +24,7 @@ Anything that is prose rather than a plan (notes, a briefing, a README, an artic
 draft) renders with the `doc` kind:
 
 ```bash
-<python> "<base>/../../presenter/build_screen.py" doc "<file.md>"
+"<base>/../../bin/reviewdoc" build-screen doc "<file.md>"
 ```
 
 Hand the page over as `review-doc:vet` describes. A document page differs from a
@@ -49,7 +49,7 @@ renderer yourself while planning. Hand the link over as the hook's text says.
 To render a plan by hand, outside plan mode:
 
 ```bash
-<python> "<base>/../../presenter/build_screen.py" plan "<plan.md>"
+"<base>/../../bin/reviewdoc" build-screen plan "<plan.md>"
 ```
 
 ## After the feedback
@@ -87,7 +87,7 @@ For a question whose answer depends on seeing something, write a screen file to
 `~/.review-doc/screens/<name>.md` (any other place works too) and render it:
 
 ```bash
-<python> "<base>/../../presenter/build_screen.py" screen "~/.review-doc/screens/<name>.md"
+"<base>/../../bin/reviewdoc" build-screen screen "~/.review-doc/screens/<name>.md"
 ```
 
 Expand `~` to the real home folder in the command. Screens are switched off with the

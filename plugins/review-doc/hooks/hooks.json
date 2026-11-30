@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/render_plan.py\" 2>/dev/null || python \"${CLAUDE_PLUGIN_ROOT}/hooks/render_plan.py\"",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/reviewdoc\" hook-render-plan 2>/dev/null || (cd \"${CLAUDE_PLUGIN_ROOT}/go\" && go run ./cmd/reviewdoc hook-render-plan)",
             "timeout": 60
           }
         ]

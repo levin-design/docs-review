@@ -6,12 +6,14 @@ argument-hint: "[show | set <name> <value> | reset]"
 Run the review-doc settings command and show the user what it prints.
 
 1. The arguments are: `$ARGUMENTS`. If there are none, use `show`.
-2. Run it with `<python>`, which means `python3` on macOS and Linux and `python` on
-   Windows (there `python3` is often only the Microsoft Store alias):
+2. Run the plugin's Go binary, which lives next to the plugin root:
 
    ```bash
-   <python> "${CLAUDE_PLUGIN_ROOT}/presenter/settings.py" <arguments>
+   "${CLAUDE_PLUGIN_ROOT}/bin/reviewdoc" settings <arguments>
    ```
+
+   If the binary is missing, build it once:
+   `cd "${CLAUDE_PLUGIN_ROOT}/go" && go build -o ../bin/reviewdoc ./cmd/reviewdoc`.
 
 3. Show the output in a code block, unchanged. Exit code 2 means the name or value was
    not accepted: show the error line, then this table.

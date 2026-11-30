@@ -13,11 +13,12 @@ does not repeat them.
 ## Rendering
 
 `<base>` is the "Base directory for this skill" line shown when this skill loaded.
-`<python>` means `python3` on macOS and Linux and `python` on Windows, where `python3`
-is often only the Microsoft Store alias.
+Everything is one Go binary at `<base>/../../bin/reviewdoc` (build it with
+`cd "<base>/../../go" && go build -o ../bin/reviewdoc ./cmd/reviewdoc` if it is
+missing).
 
 ```bash
-<python> "<base>/../../presenter/build_screen.py" html "<file.html>"
+"<base>/../../bin/reviewdoc" build-screen html "<file.html>"
 ```
 
 The page shows the real page in a frame, served from the page's own folder by the

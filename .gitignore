@@ -9,6 +9,9 @@ __pycache__/
 *.pyc
 # Build output
 *.vsix
+# review-doc's Go build output; `make build` recreates it
+plugins/review-doc/bin/
+plugins/review-doc/dist/
 node_modules/
 # OS / editor
 .DS_Store

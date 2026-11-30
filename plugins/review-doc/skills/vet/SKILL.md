@@ -13,12 +13,11 @@ file type shares: when to offer a page, how to hand it over, and what the answer
 ## Running the plugin's scripts
 
 When this skill loaded, Claude Code showed a line "Base directory for this skill:
-<path>". Call that path `<base>`. The renderer is
-`<base>/../../presenter/build_screen.py`, the extension helper is
-`<base>/../../presenter/extension.py` and the settings command is
-`<base>/../../presenter/settings.py`. `<python>` below means `python3` on macOS and
-Linux and `python` on Windows, where `python3` is often only the Microsoft Store alias.
-Quote every path.
+<path>". Call that path `<base>`. Everything is one Go binary at
+`<base>/../../bin/reviewdoc`; if it is missing, build it with
+`cd "<base>/../../go" && go build -o ../bin/reviewdoc ./cmd/reviewdoc`. Quote every
+path. The subcommands are `build-screen`, `settings`, `extension`, `server` and
+`hook-render-plan`.
 
 ## Which file types
 
@@ -90,7 +89,7 @@ and paste the result back to you. Do not describe the page further; they can see
 | any other | `"error": "…"` | The link is unavailable this time; carry on in the terminal. The source is never touched by the renderer, so nothing is lost |
 
 Plans are rendered by a hook, which stays silent when `plan` is switched off. If the
-user asks why a plan got no page, run `<python> "<base>/../../presenter/settings.py" show`
+user asks why a plan got no page, run `"<base>/../../bin/reviewdoc" settings show`
 and show its output.
 
 ## When the answer comes back
@@ -138,8 +137,8 @@ terminal without the opener extension and has not been asked. After the handover
 once whether review pages should open inside VS Code's built-in browser, through a
 small extension from the plugin's GitHub release.
 
-- On yes: `<python> "<base>/../../presenter/extension.py" install`
-- On no: `<python> "<base>/../../presenter/extension.py" decline`
+- On yes: `"<base>/../../bin/reviewdoc" extension install`
+- On no: `"<base>/../../bin/reviewdoc" extension decline`
 
 Either command records the answer, so never ask again, even if the install failed.
 Relay its `message` in one line. A development version has no release to download

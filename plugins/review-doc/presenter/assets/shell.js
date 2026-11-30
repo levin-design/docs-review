@@ -19,6 +19,153 @@
 
   var D = window.PRESENTER_DATA;
   var LSKEY = "plan-review-" + D.meta.slug + "-v1";
+
+  /* --------------------------------------------------- language + theme
+   *
+   * The page ships English chrome and a zh dictionary in PRESENTER_DATA.i18n.
+   * Translation is applied to the chrome only: document content, TOC entries
+   * and the prompt the user pastes back stay exactly as the author wrote them.
+   * The switch and the theme are remembered per browser. */
+  var I18N = D.i18n || {};
+  var LANG_KEY = "review-doc-lang";
+  var THEME_KEY = "review-doc-theme";
+  var SKIP_TR = ".plain, .sec, .step, .cards, .toc-list, .glance, iframe";
+
+  function stored(key) {
+    try { return localStorage.getItem(key); } catch (e) { return null; }
+  }
+  function remember(key, value) {
+    try { localStorage.setItem(key, value); } catch (e) { /* blocked storage */ }
+  }
+
+  var lang = stored(LANG_KEY) || D.language || "auto";
+  if (lang !== "en" && lang !== "zh") {
+    lang = (navigator.language || "").toLowerCase().indexOf("zh") === 0 ? "zh" : "en";
+  }
+  function tr(s) {
+    var d = I18N[lang];
+    return (d && d[s]) || s;
+  }
+
+  function inSkipped(node) {
+    var el = node.nodeType === 1 ? node : node.parentElement;
+    return !!(el && el.closest && el.closest(SKIP_TR));
+  }
+
+  function translateTextNode(n) {
+    var cur = n.nodeValue, core = cur.trim();
+    if (!core) return;
+    if (n._trOrig === undefined || (n._trApplied !== undefined && cur !== n._trApplied && cur !== n._trOrig)) {
+      n._trOrig = cur;
+    }
+    var orig = n._trOrig, oCore = orig.trim();
+    var at = orig.indexOf(oCore);
+    var lead = orig.slice(0, at), tail = orig.slice(at + oCore.length);
+    var dict = I18N[lang] || {};
+    var out = oCore;
+    if (lang === "zh") {
+      if (dict[oCore]) out = dict[oCore];
+      else {
+        var age = /^This page is (\d+) hours old and would be deleted at the next cleanup\.$/.exec(oCore);
+        if (age) out = "此页面已生成 " + age[1] + " 小时，下次清理时会被删除。";
+      }
+    }
+    n._trApplied = lead + out + tail;
+    if (n.nodeValue !== n._trApplied) n.nodeValue = n._trApplied;
+  }
+
+  function translateAttr(el, attr) {
+    if (!el.hasAttribute(attr)) return;
+    var orig = el.getAttribute("data-orig-" + attr);
+    var applied = el.getAttribute("data-applied-" + attr);
+    var cur = el.getAttribute(attr);
+    if (orig === null || (applied !== null && cur !== applied && cur !== orig)) {
+      orig = cur || "";
+      el.setAttribute("data-orig-" + attr, orig);
+    }
+    var dict = I18N[lang] || {};
+    var next = lang === "zh" && dict[orig] ? dict[orig] : orig;
+    el.setAttribute(attr, next);
+    el.setAttribute("data-applied-" + attr, next);
+  }
+
+  var ATTRS_TR = ["data-tip", "data-tip-base", "aria-label", "placeholder", "title"];
+
+  function translateTree(root) {
+    if (!root) return;
+    if (root.nodeType === 1 && inSkipped(root)) return;
+    if (root.nodeType === 3) {
+      if (!inSkipped(root)) translateTextNode(root);
+      return;
+    }
+    if (root.nodeType === 1 && /^(SCRIPT|STYLE|TEXTAREA)$/.test(root.tagName)) return;
+    if (root.nodeType === 1) {
+      for (var a = 0; a < ATTRS_TR.length; a++) translateAttr(root, ATTRS_TR[a]);
+    }
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, null);
+    var node = walker.nextNode();
+    while (node) {
+      if (node.nodeType === 3) {
+        if (!inSkipped(node)) translateTextNode(node);
+      } else if (node.nodeType === 1 && !inSkipped(node) && !/^(SCRIPT|STYLE|TEXTAREA)$/.test(node.tagName)) {
+        for (var i = 0; i < ATTRS_TR.length; i++) translateAttr(node, ATTRS_TR[i]);
+      }
+      node = walker.nextNode();
+    }
+  }
+
+  function applyLanguage() {
+    translateTree(document.body);
+    var btn = document.getElementById("cycle-lang");
+    if (btn) {
+      btn.textContent = lang === "zh" ? "EN" : "中文";
+      btn.setAttribute("aria-label", lang === "zh" ? "Switch to English" : "切换到中文");
+    }
+    document.documentElement.setAttribute("lang", lang === "zh" ? "zh-CN" : "en");
+  }
+
+  function applyTheme(theme) {
+    document.documentElement.setAttribute("data-theme", theme);
+    var btn = document.getElementById("cycle-theme");
+    if (btn) btn.setAttribute("aria-pressed", theme === "dark" ? "true" : "false");
+  }
+
+  var theme = stored(THEME_KEY);
+  if (theme !== "dark" && theme !== "light") {
+    theme = (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+  }
+
+  function wireLocaleAndTheme() {
+    var langBtn = document.getElementById("cycle-lang");
+    if (langBtn) {
+      langBtn.addEventListener("click", function () {
+        lang = lang === "zh" ? "en" : "zh";
+        remember(LANG_KEY, lang);
+        applyLanguage();
+      });
+    }
+    var themeBtn = document.getElementById("cycle-theme");
+    if (themeBtn) {
+      themeBtn.addEventListener("click", function () {
+        theme = theme === "dark" ? "light" : "dark";
+        remember(THEME_KEY, theme);
+        applyTheme(theme);
+      });
+    }
+    applyTheme(theme);
+    applyLanguage();
+    if (window.MutationObserver) {
+      var mo = new MutationObserver(function (records) {
+        for (var i = 0; i < records.length; i++) {
+          for (var j = 0; j < records[i].addedNodes.length; j++) {
+            translateTree(records[i].addedNodes[j]);
+          }
+        }
+      });
+      mo.observe(document.body, { childList: true, subtree: true });
+    }
+  }
+
   var HIST_MAX = 100;
   var COALESCE_MS = 1200;
   var TYPING_SETTLE_MS = 150;
@@ -4226,6 +4373,8 @@
     var el = doc.getElementById(id);
     if (el) el.addEventListener("click", fn);
   }
+
+  wireLocaleAndTheme();
 
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", wire);
   else wire();

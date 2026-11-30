@@ -7,34 +7,51 @@
    4.5:1 floor at 11px. */
 
 :root {
-  --bg: #F6F4EF;
-  --ink: #2a2622;
-  --accent: #F0844E;
-  --accent-ink: #B8500F;
-  --label: #6f675c;
-  --surface: #efeae0;
-  --line: #d9d3c8;
-  --line-soft: #e2ddd3;
-  --link: #b5562a;
-  --panel: #fbf9f5;
-  --ok: #2f7d55;
-  --ok-soft: #e7f2ec;
-  --skip: #9a3b2a;
-  --skip-soft: #f7e9e5;
-  --mark: #d9a62e;
-  /* Sections keep the brand orange ring; tasks take a slate one. Both rings are
-     light and both carry the same dark text, so the hue is doing the work on its
-     own. #7BA6C6 was picked to sit at the same relative luminance as #F0844E
-     (0.3556 against 0.3558), so neither ring outweighs the other. */
-  --task: #7BA6C6;
-  /* The ring's own hue, darkened. A blue matched to the section ink's weight
-     came out #3171B9, which reads as a hyperlink; this is deeper than any link
-     blue and still unmistakably the ring's colour rather than a grey. */
-  --task-ink: #1A4B6F;
-  --mark-ink: #8a6412;   /* the mark colour is ~2:1 on the panel, unusable as 11px text */
-  --shadow: 0 1px 2px rgba(42, 38, 34, .07), 0 10px 30px rgba(42, 38, 34, .10);
+  /* GitHub light. The whole chrome reads from these six values, so the page
+     follows GitHub's palette without touching a single component. */
+  --bg: #ffffff;
+  --ink: #1f2328;
+  --accent: #0969da;
+  --accent-ink: #0550ae;
+  --label: #59636e;
+  --surface: #f6f8fa;
+  --line: #d1d9e0;
+  --line-soft: #e7ecf0;
+  --link: #0969da;
+  --panel: #f6f8fa;
+  --ok: #1a7f37;
+  --ok-soft: #dafbe1;
+  --skip: #cf222e;
+  --skip-soft: #ffebe9;
+  --mark: #bf8700;
+  --task: #0969da;
+  --task-ink: #0550ae;
+  --mark-ink: #7d4e00;
+  --shadow: 0 1px 2px rgba(31, 35, 40, .06), 0 8px 24px rgba(31, 35, 40, .10);
   --mono: ui-monospace, "Cascadia Mono", "Consolas", monospace;
-  --sans: system-ui, "Segoe UI", sans-serif;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+}
+
+html[data-theme="dark"] {
+  --bg: #0d1117;
+  --ink: #e6edf3;
+  --accent: #2f81f7;
+  --accent-ink: #4493f8;
+  --label: #9198a1;
+  --surface: #161b22;
+  --line: #30363d;
+  --line-soft: #21262d;
+  --link: #4493f8;
+  --panel: #161b22;
+  --ok: #3fb950;
+  --ok-soft: #12261e;
+  --skip: #f85149;
+  --skip-soft: #25171c;
+  --mark: #d29922;
+  --task: #2f81f7;
+  --task-ink: #4493f8;
+  --mark-ink: #d29922;
+  --shadow: 0 1px 2px rgba(1, 4, 9, .4), 0 12px 28px rgba(1, 4, 9, .55);
 }
 
 * { box-sizing: border-box; }
@@ -1759,3 +1776,51 @@ body.finishing header, body.finishing footer { position: relative; z-index: 9001
   body.has-toc main { display: block; }
   #doc { overflow: visible; height: auto; }
 }
+
+/* ------------------------------------------------------------ GitHub layer
+   Every component already reads the palette above, so this layer only squares
+   the few shapes GitHub draws differently: 6px buttons, 1px borders, a neutral
+   kind pill and the two chrome switches. Dark mode reuses the same rules. */
+
+header { background: var(--panel); border-bottom: 1px solid var(--line); }
+header .doc-title { font-weight: 600; }
+header .eyebrow[data-kind] {
+  --pill-bg: var(--surface);
+  --pill-ink: var(--ink);
+  border: 1px solid var(--line);
+  font-weight: 600;
+  letter-spacing: .02em;
+}
+
+.iconbtn { border-radius: 6px; border: 1px solid transparent; }
+.iconbtn:hover { background: var(--surface); border-color: var(--line); }
+.iconbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.btn { border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+.btn:hover { background: var(--line-soft); }
+.btn.primary { background: #1f883d; border-color: #1f883d; color: #fff; }
+.btn.primary:hover { background: #1a7f37; }
+
+.chip { border-radius: 6px; border: 1px solid var(--line); background: var(--surface); }
+.chip:hover { background: var(--line-soft); }
+.chip.approve { color: var(--ok); border-color: var(--ok); }
+.chip.decline { color: var(--skip); border-color: var(--skip); }
+
+.general { border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+footer { background: var(--panel); border-top: 1px solid var(--line); }
+
+#toc { background: var(--panel); border-right: 1px solid var(--line); }
+.toc-item { border-radius: 6px; }
+.toc-item:hover { background: var(--surface); }
+
+.credit-capsule { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; }
+.finish-box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
+
+.langbtn { min-width: 30px; font-size: 11px; font-weight: 700; letter-spacing: .02em; color: var(--label); }
+.th-sun, .th-moon { width: 14px; height: 14px; }
+.th-sun { display: none; }
+html[data-theme="dark"] .th-sun { display: inline-block; }
+html[data-theme="dark"] .th-moon { display: none; }
+
+html[data-theme="dark"] img { color-scheme: dark; }
+
