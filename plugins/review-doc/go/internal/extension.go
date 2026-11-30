@@ -12,7 +12,7 @@ import (
 
 // The VS Code opener extension: whether to offer it, and installing it.
 
-const releaseURLFmt = "https://github.com/filmuszynski/skills/releases/download/v%s/review-doc-opener.vsix"
+const releaseURLFmt = "https://github.com/levin-design/docs-review/releases/download/v%s/review-doc-opener.vsix"
 const reloadHint = "New review pages open in VS Code's built-in browser. If one still opens in " +
 	"the system browser, run Developer: Reload Window once."
 

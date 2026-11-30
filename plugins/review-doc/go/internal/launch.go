@@ -211,13 +211,13 @@ func EnsureServer(home string, wait time.Duration, needFrame bool) (int, string)
 	}
 	deadline := time.Now().Add(wait)
 	for time.Now().Before(deadline) {
-		time.Sleep(100 * time.Millisecond)
 		if info := readServerInfo(home); info != nil {
 			if usable(ours(info)) {
 				port, _ := info["port"].(float64)
 				return int(port), ""
 			}
 		}
+		time.Sleep(100 * time.Millisecond)
 	}
 	last := lastLogLine(home)
 	why := "the review server did not answer in time"

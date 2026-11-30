@@ -160,6 +160,19 @@ func runBuildScreen(args []string) int {
 		}
 	}
 
+	// For non-HTML pages the server is not needed before the build, so start it
+	// in the background and let a cold start hide inside the build.
+	var asyncPort int
+	var asyncWhy string
+	var asyncDone chan struct{}
+	if !htmlKind && o.out == "" && !o.noServer {
+		asyncDone = make(chan struct{})
+		go func() {
+			asyncPort, asyncWhy = app.EnsureServer(home, 3*time.Second, false)
+			close(asyncDone)
+		}()
+	}
+
 	result, err := app.BuildPage(o.kind, o.path, o.slug, o.out, home)
 	if err != nil {
 		return emittedError(1, err)
@@ -168,13 +181,13 @@ func runBuildScreen(args []string) int {
 	if port != 0 {
 		result.URL = fmt.Sprintf("http://127.0.0.1:%d/review/%s.html", port, result.Slug)
 		result.Server = true
-	} else if o.out == "" && !o.noServer {
-		p, why := app.EnsureServer(home, 3*time.Second, false)
-		if p != 0 {
-			result.URL = fmt.Sprintf("http://127.0.0.1:%d/review/%s.html", p, result.Slug)
+	} else if asyncDone != nil {
+		<-asyncDone
+		if asyncPort != 0 {
+			result.URL = fmt.Sprintf("http://127.0.0.1:%d/review/%s.html", asyncPort, result.Slug)
 			result.Server = true
 		} else {
-			result.ServerNote = why
+			result.ServerNote = asyncWhy
 		}
 	}
 

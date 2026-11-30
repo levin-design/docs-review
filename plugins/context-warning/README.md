@@ -24,8 +24,8 @@ quiet until Claude's next reply reports the new usage, and all levels can fire a
 You need Claude Code and Python 3.10 or later on your PATH. In Claude Code, type:
 
 ```
-/plugin marketplace add filmuszynski/skills
-/plugin install context-warning@filmuszynski-skills
+/plugin marketplace add levin-design/docs-review
+/plugin install context-warning@levin-design-docs-review
 ```
 
 Then type `/reload-plugins` (or restart Claude Code).

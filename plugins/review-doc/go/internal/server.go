@@ -617,6 +617,8 @@ func (s *ReviewServer) serveGET(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, LoadSettings(s.home))
 	case path == "/api/review-source":
 		s.reviewSource(w, r.URL.Query().Get("slug"))
+	case path == MermaidPath:
+		s.serveMermaid(w, r)
 	case strings.HasPrefix(path, "/review/") && strings.HasSuffix(path, ".html"):
 		s.servePage(w, strings.TrimSuffix(strings.TrimPrefix(path, "/review/"), ".html"))
 	default:
@@ -647,8 +649,29 @@ func (s *ReviewServer) servePage(w http.ResponseWriter, slug string) {
 	_, _ = w.Write(data)
 }
 
-func (s *ReviewServer) missingText() string {
-	return fmt.Sprintf("This review page does not exist, or it has expired.\n\n"+
+// MermaidPath serves the vendored diagram renderer from the plugin's assets,
+// so a review page never reaches out to a CDN.
+const MermaidPath = "/__review-doc/mermaid.min.js"
+
+func (s *ReviewServer) serveMermaid(w http.ResponseWriter, r *http.Request) {
+	data, err := os.ReadFile(filepath.Join(AssetsDir(), "mermaid.min.js"))
+	if err != nil {
+		writeText(w, 404, "Not found.\n")
+		return
+	}
+	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+	w.Header().Set("Content-Length", strconv.Itoa(len(data)))
+	// The vendored file only changes with a plugin release; let the browser
+	// reuse it across reloads instead of re-fetching 2.5 MB each time.
+	w.Header().Set("Cache-Control", "max-age=3600")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(200)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write(data)
+	}
+}
+
+func (s *ReviewServer) missingText() string {	return fmt.Sprintf("This review page does not exist, or it has expired.\n\n"+
 		"Pages are deleted %d hours after their last build (the stale-hours setting).\n"+
 		"The Markdown file behind it is never touched: render it again to get the page\n"+
 		"back, for example by asking Claude to review the file again.\n", LoadSettings(s.home).StaleHours)

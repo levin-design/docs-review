@@ -764,7 +764,7 @@ def test_open_only_inside_a_vscode_terminal():
     finally:
         if saved is not None:
             os.environ["TERM_PROGRAM"] = saved
-    assert opening.OPENER == "vscode://filmuszynski.review-doc-opener/open?url="
+    assert opening.OPENER == "vscode://levin-design.review-doc-opener/open?url="
     ext = io.open(os.path.join(os.path.dirname(PRESENTER), "vscode-opener", "extension.js"), encoding="utf-8").read()
     assert "acceptable(" in ext
 

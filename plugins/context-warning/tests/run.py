@@ -381,7 +381,7 @@ def test_plugin_manifest():
     m = read_json(PLUGIN, ".claude-plugin", "plugin.json")
     assert m["name"] == "context-warning" and m["license"] == "MIT"
     assert re.fullmatch(r"\d+\.\d+\.\d+", m["version"]), m["version"]
-    assert m["homepage"] == "https://github.com/filmuszynski/skills"
+    assert m["homepage"] == "https://github.com/levin-design/docs-review"
 
 
 @test

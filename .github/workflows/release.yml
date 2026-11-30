@@ -12,6 +12,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: plugins/review-doc/go/go.mod
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
@@ -20,8 +23,12 @@ jobs:
           node-version: "22"
       - name: Check the tag and write the notes
         run: python .github/scripts/release_notes.py "$GITHUB_REF_NAME" > notes.md
-      - name: Run the tests
-        run: python plugins/review-doc/tests/run.py
+      - name: Run the Go tests
+        working-directory: plugins/review-doc/go
+        run: go test ./...
+      - name: Build all six platform binaries
+        working-directory: plugins/review-doc
+        run: make dist
       - name: Package the VS Code opener
         working-directory: plugins/review-doc/vscode-opener
         run: npx --yes @vscode/vsce package -o review-doc-opener.vsix
@@ -30,6 +37,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: >
           gh release create "$GITHUB_REF_NAME"
+          plugins/review-doc/dist/reviewdoc-darwin-arm64
+          plugins/review-doc/dist/reviewdoc-darwin-amd64
+          plugins/review-doc/dist/reviewdoc-linux-arm64
+          plugins/review-doc/dist/reviewdoc-linux-amd64
+          plugins/review-doc/dist/reviewdoc-windows-arm64.exe
+          plugins/review-doc/dist/reviewdoc-windows-amd64.exe
           plugins/review-doc/vscode-opener/review-doc-opener.vsix
           --title "review-doc $GITHUB_REF_NAME"
           --notes-file notes.md

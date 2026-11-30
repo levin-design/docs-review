@@ -13,7 +13,7 @@ import sys
 import webbrowser
 from urllib.parse import quote
 
-EXTENSION = "filmuszynski.review-doc-opener"
+EXTENSION = "levin-design.review-doc-opener"
 OPENER = "vscode://%s/open?url=" % EXTENSION
 
 

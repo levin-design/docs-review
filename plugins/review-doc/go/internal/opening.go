@@ -13,7 +13,7 @@ import (
 // terminal with the opener extension installed, in the system browser everywhere
 // else. Never fails the render.
 
-const extensionID = "filmuszynski.review-doc-opener"
+const extensionID = "levin-design.review-doc-opener"
 
 var openerScheme = "vscode://" + extensionID + "/open?url="
 

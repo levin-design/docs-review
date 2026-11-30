@@ -6,10 +6,18 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-11-30
+
 ### Added
 - Markdown pages (documents and plans) show a contents rail on wide windows and a
   drawer on narrow ones. The entry for the section you are reading is marked as you
   scroll, and clicking an entry jumps to it.
+- Fenced Mermaid blocks render as diagrams with a locally served Mermaid runtime;
+  invalid blocks leave the rest of the page usable.
+- GitHub releases contain binaries for macOS, Linux and Windows on both amd64 and
+  arm64, plus the VS Code opener.
+- A standalone installer downloads the matching binary and its page resources without
+  requiring Go or Git.
 
 ### Changed
 - Rendering reuses one Markdown parser instead of building one per block: a large
@@ -20,6 +28,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   no longer reads and parses the whole file on every request.
 - Typing on a review page settles the snapshot and the prompt after a short pause
   instead of rebuilding both on every keystroke, so long documents stay responsive.
+- Page builds start the local server concurrently, hiding the cold-start wait behind
+  rendering without a warm-up hook.
+- Deleting a Markdown comment updates its own highlight instead of redrawing the
+  document, and answer assembly indexes feedback once rather than rescanning it per section.
 
 ## [1.2.4] - 2026-10-29
 
@@ -253,5 +265,6 @@ First public release.
 - Requires Python 3.10 or later. Markdown support is bundled, so nothing else needs
   installing. HTML review arrives in v1.1.
 
-[Unreleased]: https://github.com/filmuszynski/skills/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/levin-design/docs-review/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/levin-design/docs-review/releases/tag/v1.3.0
 [1.0.0]: https://github.com/filmuszynski/skills/releases/tag/v1.0.0

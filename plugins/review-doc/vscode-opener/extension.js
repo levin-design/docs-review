@@ -2,7 +2,7 @@
 // the terminal does.
 //
 // `code --open-url` only accepts vscode:// links, so the renderer hands a page
-// over as vscode://filmuszynski.review-doc-opener/open?url=<page>. Only review
+// over as vscode://levin-design.review-doc-opener/open?url=<page>. Only review
 // pages on this machine are opened (accept.js). Anything else is ignored without
 // a message, so no other vscode:// link can use this to open or show anything.
 

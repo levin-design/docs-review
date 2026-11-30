@@ -1,7 +1,7 @@
 {
-  "name": "filmuszynski-skills",
-  "description": "Claude Code skills by Filip Muszynski.",
-  "owner": { "name": "Filip Muszynski", "url": "https://github.com/filmuszynski" },
+  "name": "levin-design-docs-review",
+  "description": "Claude Code plugins maintained by Levin Design.",
+  "owner": { "name": "Levin Design", "url": "https://github.com/levin-design" },
   "plugins": [
     {
       "name": "review-doc",

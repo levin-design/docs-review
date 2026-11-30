@@ -11,7 +11,7 @@ import (
 
 // The credit line's links.
 const (
-	RepoURL    = "https://github.com/filmuszynski/skills"
+	RepoURL    = "https://github.com/levin-design/docs-review"
 	LicenseURL = RepoURL + "/blob/main/LICENSE"
 	LoopCls    = "ico-loop"
 )
@@ -406,6 +406,9 @@ func Render(built Built, language string) (string, error) {
 	for _, name := range built.Scripts {
 		js += "\n</script>\n<script>\n" + asset(name)
 	}
+	if strings.Contains(built.BodyHTML, `class="mermaid"`) {
+		js += "\n</script>\n<script>\n" + mermaidBootJS
+	}
 	kind, _ := built.Meta["kind"].(string)
 	version, _ := built.Meta["version"].(string)
 	toc := tocEntries(built.Sections, kind)
@@ -494,3 +497,35 @@ func WritePage(path, html string) (string, error) {
 	}
 	return path, Replace(name, path)
 }
+
+// mermaidBootJS renders the diagrams once the page's own DOM exists. The
+// library is served by the review server, never a CDN: nothing leaves the
+// machine. On a file:// page the script simply fails to load and each block
+// keeps its source, which is also what a syntax error leaves behind — the
+// pre.mermaid element only holds an SVG after a successful run.
+const mermaidBootJS = `(function () {
+  var blocks = document.querySelectorAll("pre.mermaid");
+  if (!blocks.length) return;
+  function boot() {
+    if (!window.mermaid) return;
+    try {
+      window.mermaid.initialize({
+        startOnLoad: false,
+        securityLevel: "strict",
+        theme: "neutral",
+        flowchart: { htmlLabels: true, useMaxWidth: true }
+      });
+      window.mermaid.run({ querySelector: "pre.mermaid" }).catch(function (err) {
+        if (window.console) console.warn("review-doc: mermaid render failed", err);
+      });
+    } catch (err) {
+      if (window.console) console.warn("review-doc: mermaid init failed", err);
+    }
+  }
+  if (window.mermaid) { boot(); return; }
+  var s = document.createElement("script");
+  s.src = "/__review-doc/mermaid.min.js";
+  s.onload = boot;
+  s.onerror = function () { /* source stays visible */ };
+  document.head.appendChild(s);
+})();`

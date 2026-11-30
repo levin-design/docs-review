@@ -33,17 +33,23 @@ Nothing leaves your computer. The pages are served from `127.0.0.1` and deleted 
 
 ## Install
 
-You need Claude Code and Python 3.10 or later on your PATH.
-
-In Claude Code, type:
+You need Claude Code, Bash, `curl` and `tar`. No Go, Git or Python is required for
+review-doc. On Windows, run the installer from Git Bash.
 
 ```
-/plugin marketplace add filmuszynski/skills
-/plugin install review-doc@filmuszynski-skills
+curl -fsSL https://raw.githubusercontent.com/levin-design/docs-review/main/plugins/review-doc/install.sh | bash
 ```
 
-Then type `/reload-plugins` (or restart Claude Code). A running session does not see a
-newly installed plugin until you do.
+The installer downloads the matching release binary and the page resources it needs.
+It prints a `/plugin marketplace add ...` command containing the correct absolute path
+for your machine. Run that command in Claude Code, then:
+
+```
+/plugin install review-doc@levin-design-docs-review
+/reload-plugins
+```
+
+A running session does not see a newly installed plugin until you reload it.
 
 **Optional, for VS Code users:** the first time a page is made inside a VS Code
 terminal, Claude asks once whether pages should open in VS Code's built-in browser.
@@ -151,10 +157,8 @@ note, and paste the answer back.
 
 ## Troubleshooting
 
-- **Every file edit shows a hook error.** Claude Code cannot find Python. Install
-  Python 3.10 or later and make sure `python3` (macOS, Linux) or `python` (Windows)
-  works in a new terminal. On Windows, turn off the Microsoft Store alias for
-  `python3` under Settings, Apps, Advanced app settings, App execution aliases.
+- **Every file edit shows a hook error.** The `reviewdoc` binary may be missing.
+  Re-run the installer, or run `make build` in `plugins/review-doc` for a source checkout.
 - **No page after installing.** Type `/reload-plugins` or restart Claude Code.
 - **The link starts with `file://`.** All ports from 7777 to 7787 are taken, so no
   local server could start. The page still works; settings are then changed with
@@ -177,22 +181,23 @@ note, and paste the answer back.
 
 ## Manual install
 
-Clone the repository and add it as a local marketplace:
+For development from a source checkout, Go is required:
 
 ```
-git clone https://github.com/filmuszynski/skills
+git clone https://github.com/levin-design/docs-review.git
+make -C docs-review/plugins/review-doc build
 ```
 
-then in Claude Code, with the path to the clone:
+Then add the clone as a local marketplace:
 
 ```
-/plugin marketplace add ./skills
-/plugin install review-doc@filmuszynski-skills
+/plugin marketplace add ./docs-review
+/plugin install review-doc@levin-design-docs-review
 /reload-plugins
 ```
 
 To install the VS Code extension by hand, download `review-doc-opener.vsix` from the
-[latest release](https://github.com/filmuszynski/skills/releases/latest) and run
+[latest release](https://github.com/levin-design/docs-review/releases/latest) and run
 `code --install-extension review-doc-opener.vsix`.
 
 ## License and credit

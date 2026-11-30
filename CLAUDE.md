@@ -1,6 +1,6 @@
 # skills: working rules
 
-Public repo `filmuszynski/skills`. Everything committed here is readable by anyone.
+Public repo `levin-design/docs-review`. Everything committed here is readable by anyone.
 
 - Never commit customer names, paths from the author's private workspace, email addresses or tokens.
 - `sessions/` and `.claude/settings.local.json` are gitignored on purpose. Do not un-ignore them.

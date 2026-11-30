@@ -52,7 +52,7 @@ def test_opener_accepts_only_review_pages():
 def test_opener_manifest_is_renamed_and_follows_the_plugin():
     with io.open(os.path.join(OPENER, "package.json"), encoding="utf-8") as fh:
         pkg = json.load(fh)
-    assert (pkg["publisher"], pkg["name"]) == ("filmuszynski", "review-doc-opener"), pkg
+    assert (pkg["publisher"], pkg["name"]) == ("levin-design", "review-doc-opener"), pkg
     assert pkg["license"] == "MIT" and "private" not in pkg
     assert pkg["version"] == paths.version().split("-")[0], (pkg["version"], paths.version())
     assert pkg["activationEvents"] == ["onUri"]

@@ -193,6 +193,7 @@
   var backend = null;     // the anchor backend, chosen in start() (ADR 0019)
   var origHTML = {};      // editId -> pristine innerHTML
   var origText = {};      // editId -> pristine plain text
+  var editEls = {};       // editId -> its element, filled once by collectEditables
   var drift = {};         // markId -> "moved" | "section" | "lost", when the quote no longer matches exactly
 
   function emptyData() {
@@ -750,12 +751,32 @@
   function unwrapMarks() {
     var marks = docEl.querySelectorAll(
       "mark.has-comment, mark.tbl-orphan, mark.prev-comment, mark.prev-edit, mark.prev-pill");
+    var parents = [];
     for (var i = 0; i < marks.length; i++) {
       var m = marks[i], p = m.parentNode;
       while (m.firstChild) p.insertBefore(m.firstChild, m);
       p.removeChild(m);
-      p.normalize();
+      if (parents.indexOf(p) === -1) parents.push(p);
     }
+    /* normalize once per parent, not once per mark: several marks often share
+       a paragraph, and normalize is the expensive part of this pass. */
+    for (var j = 0; j < parents.length; j++) parents[j].normalize();
+  }
+
+  /* Lift one comment's mark out of the page and join its text back together.
+     Deleting a single comment must not redraw the whole document: this is the
+     O(this comment) path that drawAll is not. */
+  function unwrapMarkId(id) {
+    var marks = docEl.querySelectorAll('mark.has-comment[data-mark="' + cssEsc(id) + '"]');
+    var parents = [];
+    for (var i = 0; i < marks.length; i++) {
+      var m = marks[i], p = m.parentNode;
+      while (m.firstChild) p.insertBefore(m.firstChild, m);
+      p.removeChild(m);
+      if (parents.indexOf(p) === -1) parents.push(p);
+    }
+    for (var j = 0; j < parents.length; j++) parents[j].normalize();
+    return marks.length;
   }
 
   /* ------------------------------------------------- applying data to DOM */
@@ -789,13 +810,19 @@
     /* Reset every editable to pristine, then lay this session's edits on top.
        Order matters: marks are searched against the CURRENT text. */
     Object.keys(origHTML).forEach(function (id) {
-      var el = docEl.querySelector('[data-edit-id="' + cssEsc(id) + '"]');
+      /* The cached element saves a querySelector per block on every draw; fall
+         back to a lookup for a block a table edit has only just created. */
+      var el = editEls[id] || docEl.querySelector('[data-edit-id="' + cssEsc(id) + '"]');
       if (!el) return;
       var edit = state.data.edits[id];
       if (edit) {
         renderEditDiff(el, edit.alt, edit.neu);
         el.classList.add("chg");
-      } else {
+      } else if (el.classList.contains("chg") || el.classList.contains("chg-whole")) {
+        /* Only a block that actually carries a rewrite needs resetting; an
+           untouched one already holds its pristine markup, because unwrapMarks
+           put the text back. Re-parsing every block's innerHTML on each draw was
+           the bulk of the cost on a long document. */
         el.innerHTML = origHTML[id];
         el.classList.remove("chg");
         el.classList.remove("chg-whole");
@@ -829,7 +856,10 @@
                                             '[data-prev="' + cssEsc(id) + '"]');
         for (var i = 0; i < pieces.length; i++) pieces[i].classList.add("is-open");
       },
-      isEarlier: isEarlier
+      isEarlier: isEarlier,
+      /* Marks here are plain DOM in this document, so a removed comment can be
+         lifted out on its own instead of redrawing everything. */
+      local: true
     };
   }
 
@@ -1200,24 +1230,6 @@
     return n;
   }
 
-  function marksFor(secId) {
-    return Object.keys(state.data.marks).filter(function (k) {
-      return state.data.marks[k].sec === secId;
-    });
-  }
-
-  function editsFor(secId) {
-    return Object.keys(state.data.edits).filter(function (k) {
-      return state.data.edits[k].sec === secId && !editLocked(k);
-    });
-  }
-
-  function tablesIn(secId) {
-    return Object.keys(state.data.tables || {}).filter(function (tid) {
-      return state.data.tables[tid].sec === secId && tableHasChange(tid);
-    });
-  }
-
   /* -------------------------------------------------- in-place text edits */
 
   /* Text in, text out. Block elements and <br> become newlines so a rewrite
@@ -1535,6 +1547,7 @@
     var els = docEl.querySelectorAll("[data-edit-id]");
     for (var i = 0; i < els.length; i++) {
       var el = els[i], id = el.getAttribute("data-edit-id");
+      editEls[id] = el;
       origHTML[id] = el.innerHTML;
       origText[id] = editText(el).replace(/\n+$/, "");
       el.addEventListener("input", onEditInput);
@@ -2283,8 +2296,12 @@
       var row = actionsRow();
       row.appendChild(mkBtn("Delete", "btn small danger", function () {
         delete state.data.marks[id];
+        delete drift[id];
         closeBubble();
-        applyDataToDoc();
+        /* A Markdown page's mark is plain DOM, so lift out just this one and
+           leave the rest of the page alone. A frame backend redraws as a whole. */
+        if (backend && backend.local) unwrapMarkId(id);
+        else applyDataToDoc();
         save("unmark:" + id);
         updatePrompt();
       }));
@@ -2421,14 +2438,37 @@
   function buildPrompt() {
     var lines = [], approved = [], viaBackend = !!(backend && backend.answerLines);
 
+    /* One pass groups the state by section. The loop below then asks each
+       section in O(1); scanning every mark, edit and table for every section
+       was quadratic, and this runs after nearly every action, so on a long
+       document that scan is what made each click stall. */
+    var secById = {}, marksBySec = {}, editsBySec = {}, tablesBySec = {};
+    if (!viaBackend) {
+      for (var s = 0; s < D.sections.length; s++) secById[D.sections[s].id] = D.sections[s];
+      Object.keys(state.data.marks).forEach(function (k) {
+        var mk = state.data.marks[k];
+        (marksBySec[mk.sec] || (marksBySec[mk.sec] = [])).push(k);
+      });
+      Object.keys(state.data.edits).forEach(function (k) {
+        if (editLocked(k)) return;
+        var ed = state.data.edits[k];
+        (editsBySec[ed.sec] || (editsBySec[ed.sec] = [])).push(k);
+      });
+      Object.keys(state.data.tables || {}).forEach(function (tid) {
+        if (!tableHasChange(tid)) return;
+        var t = state.data.tables[tid];
+        (tablesBySec[t.sec] || (tablesBySec[t.sec] = [])).push(tid);
+      });
+    }
+
     for (var i = 0; !viaBackend && i < D.sections.length; i++) {
       var sec = D.sections[i];
       var st = state.data.steps[sec.id] || {};
-      var marks = marksFor(sec.id);
+      var marks = marksBySec[sec.id] || [];
       var label = labelOf(sec);
 
-      var touched = marks.length > 0 || editsFor(sec.id).length > 0 || !!st.comment ||
-        tablesIn(sec.id).length > 0;
+      var touched = marks.length > 0 || (editsBySec[sec.id] || []).length > 0 || !!st.comment ||
+        (tablesBySec[sec.id] || []).length > 0;
 
       if (st.decision === "skip") {
         lines.push("- " + label + ": DECLINED" + (st.comment ? ", " + st.comment : ""));
@@ -2478,7 +2518,7 @@
       /* A comment whose section is not in the list (renamed heading, or text
          outside any section) is not dropped: it goes out on its own line. */
       Object.keys(state.data.marks).forEach(function (k) {
-        if (!sectionFor(state.data.marks[k].sec)) lines.push(markLine("On", k, state.data.marks[k]));
+        if (!secById[state.data.marks[k].sec]) lines.push(markLine("On", k, state.data.marks[k]));
       });
 
       if (state.data.general.trim()) lines.push("- " + (D.prompt.generalLabel || "Whole plan") + ": " + state.data.general.trim());
@@ -2487,7 +2527,7 @@
       for (var e = 0; e < editIds.length; e++) {
         if (editLocked(editIds[e])) continue;
         var ed = state.data.edits[editIds[e]];
-        var sc = sectionFor(ed.sec);
+        var sc = secById[ed.sec];
         editLines.push("- " + (sc ? labelOf(sc) : "text") + ': "' + ed.alt + '" -> "' + ed.neu + '"');
       }
       tableLines = tablePromptLines();
@@ -4091,7 +4131,7 @@
 
     docEl.addEventListener("mouseup", function (ev) {
       if (state.mode !== "comment") return;
-      if (ev.target.closest && ev.target.closest(".sec-tools, .pick-row, .credit, .glance-fact")) return;
+      if (ev.target.closest && ev.target.closest(".sec-tools, .pick-row, .credit, .glance-fact, .mermaid")) return;
       setTimeout(function () {
         var sel = doc.getSelection();
         if (!sel || sel.isCollapsed) return;
@@ -4099,10 +4139,12 @@
         if (!docEl.contains(sel.anchorNode)) return;
         /* The credit line is chrome. A drag from the last paragraph into it
            would otherwise quote its text. */
-        /* The fact rows in At a glance are chrome too (1.1.5). */
+        /* The fact rows in At a glance are chrome too (1.1.5). A rendered
+           mermaid diagram is chrome as well: its SVG text belongs to the
+           drawing, not to the prose a comment can anchor to. */
         var chrome = function (n) {
           var el = n && (n.nodeType === 1 ? n : n.parentElement);
-          return !!(el && el.closest && el.closest(".credit, .glance-fact"));
+          return !!(el && el.closest && el.closest(".credit, .glance-fact, .mermaid"));
         };
         if (chrome(sel.anchorNode) || chrome(sel.focusNode)) return;
         askForComment(sel);

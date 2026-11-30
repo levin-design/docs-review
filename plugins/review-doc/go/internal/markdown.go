@@ -1,6 +1,7 @@
 package app
 
 import (
+	"regexp"
 	"strings"
 	"sync"
 
@@ -40,5 +41,18 @@ func Md(text string) string {
 	if err != nil {
 		return ""
 	}
-	return markBlankHeads(out.String())
+	return markBlankHeads(mermaidBlocks(out.String()))
+}
+
+// A ```mermaid fence becomes a live diagram in the review page. The block is
+// emitted as <pre class="mermaid"> holding the escaped source: mermaid.js reads
+// that text and swaps in the SVG, and when the script is unavailable (a file://
+// page, or a syntax error) the source is exactly what stays on screen. The
+// block never carries data-edit-id — maskPre lifts it out before editables are
+// stamped — so a diagram is not editable prose, matching the code block it
+// replaces.
+var reMermaidPre = regexp.MustCompile(`(?s)<pre><code class="language-mermaid">(.*?)</code></pre>`)
+
+func mermaidBlocks(html string) string {
+	return reMermaidPre.ReplaceAllString(html, `<pre class="mermaid">$1</pre>`)
 }

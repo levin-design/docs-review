@@ -107,7 +107,7 @@ def test_a_development_version_has_no_release_to_download():
 @test
 def test_release_url_is_pinned_to_the_plugin_version():
     assert extension.release_url("1.2.3") == (
-        "https://github.com/filmuszynski/skills/releases/download/v1.2.3/review-doc-opener.vsix")
+        "https://github.com/levin-design/docs-review/releases/download/v1.2.3/review-doc-opener.vsix")
 
 
 @test

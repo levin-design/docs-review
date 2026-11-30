@@ -24,7 +24,7 @@ import opening  # noqa: E402
 import paths  # noqa: E402
 import settings  # noqa: E402
 
-RELEASE_URL = "https://github.com/filmuszynski/skills/releases/download/v%s/review-doc-opener.vsix"
+RELEASE_URL = "https://github.com/levin-design/docs-review/releases/download/v%s/review-doc-opener.vsix"
 RELOAD_HINT = ("New review pages open in VS Code's built-in browser. If one still opens in "
                "the system browser, run Developer: Reload Window once.")
 

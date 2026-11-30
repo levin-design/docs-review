@@ -45,7 +45,7 @@ ASSETS = os.path.join(HERE, "assets")
 
 # The credit line's links. test_credit_links_match_plugin_json keeps them equal to
 # the manifest's homepage.
-REPO_URL = "https://github.com/filmuszynski/skills"
+REPO_URL = "https://github.com/levin-design/docs-review"
 LICENSE_URL = REPO_URL + "/blob/main/LICENSE"
 
 PAGE = """<!DOCTYPE html>

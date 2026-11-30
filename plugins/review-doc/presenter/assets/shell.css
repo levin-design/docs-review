@@ -961,6 +961,16 @@ body.has-toc #doc { grid-column: 2; min-width: 0; }
 #doc pre code { background: none; padding: 0; font-size: 1em; line-height: 1.5; white-space: pre; }
 #doc a { color: var(--link); }
 
+/* A ```mermaid fence is a diagram once the vendored library has run. Until
+   then it is an ordinary code block showing the source, which is also the
+   fallback when the renderer is unavailable or the source has an error. */
+#doc pre.mermaid[data-processed="true"] {
+  background: #fff;
+  text-align: center;
+  padding: 1em .87em;
+}
+#doc pre.mermaid svg { max-width: 100%; height: auto; }
+
 /* ------------------------------------------------------------------ cards */
 
 /* Option cards. They are ordinary sections underneath, so comments, rewrites
