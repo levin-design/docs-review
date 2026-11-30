@@ -9,9 +9,9 @@ from harness import test, HERE
 import settings
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
-SECTIONS = ["What it does", "Install", "First use", "Plan review", "HTML review", "Settings",
-            "Advanced: choice screens", "Troubleshooting", "Manual install",
-            "License and credit"]
+SECTIONS = ["What it does", "Install", "First use", "Markdown review and Mermaid",
+            "Plan review", "HTML review", "Settings", "Advanced: choice screens",
+            "Troubleshooting", "Development and manual install", "License and credit"]
 SHOTS = ["page", "comment", "edit", "settings", "reload", "plan", "html", "choice"]
 
 
@@ -79,5 +79,17 @@ def test_adr_index_lists_0020():
 @test
 def test_readme_covers_html_review():
     text = read("README.md")
-    for needle in ("/vet page.html", "127.0.0.1:8000", "arrives in 1.3", "folder of its own"):
+    for needle in ("/vet page.html", "127.0.0.1:8000", "not supported yet", "folder of its own"):
         assert needle in text, needle
+
+
+@test
+def test_readme_links_to_the_chinese_version():
+    english = read("README.md")
+    chinese = read("README.zh-CN.md")
+    assert "[简体中文](README.zh-CN.md)" in english
+    assert "[English](README.md)" in chinese
+    for heading in ("## 安装", "## Markdown 评审与 Mermaid", "## 故障排查", "## 开发与手动安装"):
+        assert heading in chinese, heading
+    for rel in re.findall(r"\]\((docs/screenshots/[^)]+)\)", chinese):
+        assert os.path.isfile(os.path.join(REPO, rel)), rel

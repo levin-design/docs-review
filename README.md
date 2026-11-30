@@ -1,10 +1,17 @@
 # review-doc
 
+**English** | [简体中文](README.zh-CN.md)
+
 Review Markdown documents, Claude's plans and local HTML pages in your browser or directly in VS Code instead of the terminal.
 Comment on any passage, rewrite text in place, approve or decline sections, then paste
 one block back to Claude.
 
-This repository is a small library of Claude Code skills; `review-doc` is the first.
+This repository contains two Claude Code plugins:
+
+| Plugin | What it does |
+|---|---|
+| [`review-doc`](plugins/review-doc) | Review Markdown, plans and local HTML pages with comments, rewrites and approvals |
+| [`context-warning`](plugins/context-warning/README.md) | Show coloured warnings as the session's context window fills up |
 
 ![A review page for a Markdown document](docs/screenshots/page.png)
 
@@ -51,6 +58,23 @@ for your machine. Run that command in Claude Code, then:
 
 A running session does not see a newly installed plugin until you reload it.
 
+The installer supports three environment variables:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `REVIEW_DOC_VERSION` | `latest` | Release to install; both `1.3.0` and `v1.3.0` are accepted |
+| `REVIEW_DOC_INSTALL_DIR` | `${XDG_DATA_HOME:-$HOME/.local/share}/docs-review` | Plugin resources and release source files |
+| `REVIEW_DOC_BIN_DIR` | `$HOME/.local/bin` | The `reviewdoc` command symlink or launcher |
+
+For example, install a specific release with:
+
+```
+curl -fsSL https://raw.githubusercontent.com/levin-design/docs-review/main/plugins/review-doc/install.sh | REVIEW_DOC_VERSION=1.3.0 bash
+```
+
+To upgrade, run the installer again. It replaces the installed program and resources
+while preserving your settings in `~/.review-doc/config.json`.
+
 **Optional, for VS Code users:** the first time a page is made inside a VS Code
 terminal, Claude asks once whether pages should open in VS Code's built-in browser.
 Say yes and it installs a small extension from this repository's release. Say no and
@@ -75,6 +99,22 @@ the plugin loads the right part for the file on its own. If another skill is als
 `vet`, use the full name, `/review-doc:vet`. The page opens on its own and
 Claude also gives you the link. Comment, rewrite, approve or decline, then press one of
 the buttons at the bottom and paste what it copied into Claude.
+
+## Markdown review and Mermaid
+
+Markdown review accepts `.md` and `.markdown` files, including tables and fenced code
+blocks. In documents and plans, fenced `mermaid` blocks render as diagrams:
+
+```mermaid
+flowchart LR
+    Draft --> Review
+    Review -->|Request changes| Draft
+    Review -->|Approve| Done
+```
+
+The Mermaid runtime is bundled and served locally, so diagrams do not depend on a CDN.
+If a diagram is invalid or the local server is unavailable, its source stays visible
+and the rest of the review page remains usable.
 
 ## Plan review
 
@@ -114,7 +154,8 @@ Looking at the page through a small local server? Give Claude the address you se
 
 Claude finds the file behind it, tells you which one, and reviews that file. Only
 addresses on your own machine work, and only for servers that serve files from a
-folder. Reviewing a dev server arrives in 1.3.
+folder. Dev servers that build pages dynamically are not supported yet; build or save
+the page and review the resulting file.
 
 The page is served from its own folder, so its neighbours (stylesheets, images) load
 too. For that reason a page needs a folder of its own: one that sits directly in your
@@ -174,12 +215,12 @@ note, and paste the answer back.
   whole folder with the frame that shows it, so a page directly in your home folder or
   at the top of a drive is not opened. Move it into a folder of its own.
 - **An address is refused.** Only addresses on your own machine are followed, to the
-  file behind them. A dev server (one that builds the page as you work) arrives in 1.3;
-  build or save the page and review the file.
+  file behind them. Dev servers that build pages dynamically are not supported yet;
+  build or save the page and review the resulting file.
 - **Something else.** The server writes to `~/.review-doc/server.log`. Please attach
   its last lines to a bug report.
 
-## Manual install
+## Development and manual install
 
 For development from a source checkout, Go is required:
 
@@ -196,9 +237,19 @@ Then add the clone as a local marketplace:
 /reload-plugins
 ```
 
+Run the Go tests or build all six release binaries with:
+
+```
+make -C docs-review/plugins/review-doc test
+make -C docs-review/plugins/review-doc dist
+```
+
+The cross-compiled binaries are written to `plugins/review-doc/dist`. Prebuilt binaries
+for macOS, Linux and Windows on amd64 and arm64 are also available from the
+[latest release](https://github.com/levin-design/docs-review/releases/latest).
+
 To install the VS Code extension by hand, download `review-doc-opener.vsix` from the
-[latest release](https://github.com/levin-design/docs-review/releases/latest) and run
-`code --install-extension review-doc-opener.vsix`.
+same release and run `code --install-extension review-doc-opener.vsix`.
 
 ## License and credit
 
